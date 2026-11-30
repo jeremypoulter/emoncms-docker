@@ -45,6 +45,20 @@
         "digest"
       ],
       "automerge": false
+    },
+    {
+      "description": "Hold PHP minor and major bumps. ci/build-php-extensions.sh pins the PHP API number, and phpredis, mosquitto-php and emoncms support need a deliberate review before a new PHP line. Patch and digest updates still flow.",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "php"
+      ],
+      "matchUpdateTypes": [
+        "major",
+        "minor"
+      ],
+      "enabled": false
     }
   ]
 }
