@@ -23,3 +23,6 @@ The ruleset protects the default branch (`master`):
 
 Merge the PR that adds the `CI result` job first, because the check must exist
 before it can be required. The file is the same as in the EmonOS repository.
+
+There is no `merge_group` trigger yet: every non-PR event in the workflow
+publishes images, so a merge queue needs a no-push scan path first.

@@ -4,7 +4,6 @@ on:
   push:
     branches: [master]
   pull_request:
-  merge_group:
   schedule:
     # Weekly rebuild to pick up Debian package fixes on top of the pinned base.
     - cron: "17 4 * * 1"
