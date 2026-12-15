@@ -224,3 +224,40 @@ jobs:
           ignore-unfixed: true
           vuln-type: os,library
           exit-code: "1"
+
+  ci-result:
+    # The single check branch protection requires (ci/admin/main-ruleset.json), so
+    # adding or renaming jobs never means editing the ruleset. It passes only when
+    # every job that should run for this event succeeded. Skipped or cancelled jobs
+    # count as failures, except the scan job that belongs to the other event type.
+    name: CI result
+    if: always()
+    needs: [metadata, extensions, build-and-push, scan, scan-pr]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check results
+        env:
+          EVENT: ${{ github.event_name }}
+          METADATA: ${{ needs.metadata.result }}
+          EXTENSIONS: ${{ needs.extensions.result }}
+          BUILD: ${{ needs.build-and-push.result }}
+          SCAN: ${{ needs.scan.result }}
+          SCAN_PR: ${{ needs.scan-pr.result }}
+        run: |
+          set -euo pipefail
+          fail=0
+          check() {
+            if [ "$2" != success ]; then
+              echo "::error::$1 finished with '$2', expected 'success'"
+              fail=1
+            fi
+          }
+          check metadata "$METADATA"
+          check extensions "$EXTENSIONS"
+          check build-and-push "$BUILD"
+          if [ "$EVENT" = pull_request ]; then
+            check scan-pr "$SCAN_PR"
+          else
+            check scan "$SCAN"
+          fi
+          exit "$fail"
