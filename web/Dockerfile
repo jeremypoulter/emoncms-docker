@@ -1,5 +1,5 @@
 # Pinned by digest; Renovate raises a PR when the digest changes.
-ARG BUILD_FROM=php:8.4-apache-trixie@sha256:95c1a1dfaaffef4bcfee563838c50620457a3c00196c4bf5ddb66934d707fea2
+ARG BUILD_FROM=php:8.4-apache-trixie@sha256:db8dc42d99cf6e968d1c0279d5d06f3aa505841e0b20eca41ef91965d90dc60c
 
 # Official Docker PHP & Apache image https://hub.docker.com/_/php/
 FROM $BUILD_FROM
