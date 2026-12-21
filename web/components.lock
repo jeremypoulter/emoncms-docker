@@ -10,5 +10,5 @@ app            /var/www/emoncms/Modules/app           https://github.com/emoncms
 device         /var/www/emoncms/Modules/device        https://github.com/emoncms/device                   stable  a72109f8665f0cadd299aea60aae8ecc5fe19380
 sync           /opt/emoncms/modules/sync              https://github.com/emoncms/sync                     stable  88dde7f1c88601b690b35836a56c8f78b63c91f7
 postprocess    /opt/emoncms/modules/postprocess       https://github.com/emoncms/postprocess              stable  81eccb16e89c12216fc9328c56f63b07917c114d
-backup         /opt/emoncms/modules/backup            https://github.com/emoncms/backup                   stable  3aad63259e3e3bd1ce13ac67d08fee9f45c9d4a7
+backup         /opt/emoncms/modules/backup            https://github.com/emoncms/backup                   stable  0795d51cb38d2496fa32adfb32b16e5357bd8d63
 EmonScripts    /opt/openenergymonitor/EmonScripts     https://github.com/openenergymonitor/EmonScripts    1.9.8   ecde57dd22f04fc1a4a1d784f088ebea531ae37d
