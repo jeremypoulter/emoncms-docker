@@ -37,14 +37,14 @@
       "enabled": false
     },
     {
-      "description": "PHP base image digest bumps (same tag, new digest). Automerge stays off until the PR build scans the candidate image and master requires that check; then set automerge to true.",
+      "description": "PHP base image digest bumps (same tag, new digest). Automerge is on; the CI result check gates the merge.",
       "matchDatasources": [
         "docker"
       ],
       "matchUpdateTypes": [
         "digest"
       ],
-      "automerge": false
+      "automerge": true
     },
     {
       "description": "Hold PHP minor and major bumps. ci/build-php-extensions.sh pins the PHP API number, and phpredis, mosquitto-php and emoncms support need a deliberate review before a new PHP line. Patch and digest updates still flow.",
