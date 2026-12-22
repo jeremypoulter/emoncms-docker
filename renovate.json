@@ -41,6 +41,9 @@
       "matchDatasources": [
         "docker"
       ],
+      "matchPackageNames": [
+        "php"
+      ],
       "matchUpdateTypes": [
         "digest"
       ],
