@@ -67,9 +67,11 @@ for t in users input feeds; do
 done
 
 step "Background services running"
+service_up() {
+    "${compose[@]}" exec -T web /command/s6-svstat "/run/service/$1" 2>&1 | tee /dev/stderr | grep -q '^up'
+}
 for svc in apache2 emoncms_mqtt feedwriter service-runner; do
-    "${compose[@]}" exec -T web s6-svstat "/run/service/$svc" | tee /dev/stderr | grep -q '^up' \
-        || fail "s6 service $svc is not up"
+    retry 60 "s6 service $svc up" service_up "$svc"
 done
 
 step "Redis reachable from web container"
