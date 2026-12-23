@@ -5,7 +5,7 @@
 # app stays in the web image until EmonOS N60; EmonScripts stays at 1.9.8 until N70.
 emoncms        /var/www/emoncms                       https://github.com/emoncms/emoncms                  stable  6b9f65495a16066a7c741bce278ec239686ec583
 dashboard      /var/www/emoncms/Modules/dashboard     https://github.com/emoncms/dashboard                stable  5c8b09cbd8c53e44a99a3bbdaf24f52992675bdd
-graph          /var/www/emoncms/Modules/graph         https://github.com/emoncms/graph                    stable  70a249c4380d25f2965a644433dd4bda0f0ad1fd
+graph          /var/www/emoncms/Modules/graph         https://github.com/emoncms/graph                    stable  a4249767f3dbbfa1a9a85d5c93d2143602a4a5f1
 app            /var/www/emoncms/Modules/app           https://github.com/emoncms/app                      stable  5a91cba18ac08c8dbe8e33811f12ea915b04399b
 device         /var/www/emoncms/Modules/device        https://github.com/emoncms/device                   stable  a72109f8665f0cadd299aea60aae8ecc5fe19380
 sync           /opt/emoncms/modules/sync              https://github.com/emoncms/sync                     stable  88dde7f1c88601b690b35836a56c8f78b63c91f7
