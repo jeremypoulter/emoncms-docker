@@ -225,6 +225,41 @@ jobs:
           vuln-type: os,library
           exit-code: "1"
 
+  smoke:
+    # Start the candidate image (amd64, not pushed) with MariaDB, Redis and Mosquitto and
+    # check that EmonCMS boots and its basic functions work (ci/smoke-test.sh). Runs for
+    # pull requests and for pushes, so PHP base image digest bumps are covered as well.
+    name: Smoke test candidate image
+    needs: [metadata, extensions]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Download amd64 PHP extensions
+        uses: actions/download-artifact@v8
+        with:
+          name: php-extensions-amd64
+          path: web/extensions/linux-amd64
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build candidate image
+        uses: docker/build-push-action@v7
+        with:
+          context: ./web
+          platforms: linux/amd64
+          build-args: |
+            BUILD_FROM=${{ needs.metadata.outputs.php_image }}
+          load: true
+          push: false
+          tags: emoncms-candidate:smoke
+
+      - name: Run smoke test
+        run: ci/smoke-test.sh emoncms-candidate:smoke
+
   ci-result:
     # The single check branch protection requires (ci/admin/main-ruleset.json), so
     # adding or renaming jobs never means editing the ruleset. It passes only when
@@ -232,7 +267,7 @@ jobs:
     # count as failures, except the scan job that belongs to the other event type.
     name: CI result
     if: always()
-    needs: [metadata, extensions, build-and-push, scan, scan-pr]
+    needs: [metadata, extensions, build-and-push, smoke, scan, scan-pr]
     runs-on: ubuntu-latest
     steps:
       - name: Check results
@@ -241,6 +276,7 @@ jobs:
           METADATA: ${{ needs.metadata.result }}
           EXTENSIONS: ${{ needs.extensions.result }}
           BUILD: ${{ needs.build-and-push.result }}
+          SMOKE: ${{ needs.smoke.result }}
           SCAN: ${{ needs.scan.result }}
           SCAN_PR: ${{ needs.scan-pr.result }}
         run: |
@@ -255,6 +291,7 @@ jobs:
           check metadata "$METADATA"
           check extensions "$EXTENSIONS"
           check build-and-push "$BUILD"
+          check smoke "$SMOKE"
           if [ "$EVENT" = pull_request ]; then
             check scan-pr "$SCAN_PR"
           else

@@ -298,3 +298,12 @@ Images are built and published by the
 
 The PHP extensions are cross-compiled per architecture in a separate job, so the arm64
 build does not run a compiler under emulation.
+
+### Smoke test
+
+The `Smoke test candidate image` job (and [`ci/smoke-test.sh`](ci/smoke-test.sh), which you
+can run locally with `ci/smoke-test.sh <image>`) starts the image with MariaDB, Redis and
+Mosquitto and checks that EmonCMS boots and basic functions work: the login page loads, the
+database schema is created, the background services are up, register/login/API keys work,
+input data posted over HTTP and MQTT creates inputs, an input process logs to a feed, and
+feed data can be read back. It is part of the required `CI result` check.
