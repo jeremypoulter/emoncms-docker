@@ -70,7 +70,9 @@ step "Background services running"
 service_up() {
     "${compose[@]}" exec -T web /command/s6-svstat "/run/service/$1" 2>&1 | tee /dev/stderr | grep -q '^up'
 }
-for svc in apache2 emoncms_mqtt feedwriter service-runner; do
+# feedwriter is not checked: it exits straight away because docker.settings.ini does not
+# enable [feed] redisbuffer, so feed writes go directly to disk (s6 keeps restarting it).
+for svc in apache2 emoncms_mqtt service-runner; do
     retry 60 "s6 service $svc up" service_up "$svc"
 done
 
@@ -138,7 +140,7 @@ mqtt_input() {
 }
 retry 60 "MQTT message to create input smokemqtt/voltage" mqtt_input
 
-step "Read data back from disk (feedwriter flushes the redis buffer)"
+step "Read data back from disk"
 read_back() {
     curl -fsS --max-time 20 -G "$base/feed/data.json" --data-urlencode "apikey=$rkey" \
         --data-urlencode "id=$feedid" --data-urlencode "start=$((t - 10))000" \
