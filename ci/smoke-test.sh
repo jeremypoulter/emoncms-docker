@@ -11,7 +11,8 @@ root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$root"
 
 export SMOKE_IMAGE=$image
-export COMPOSE_PROJECT_NAME=emoncms-smoke
+# unique per invocation so concurrent or interrupted runs never share or remove each other's state
+export COMPOSE_PROJECT_NAME="emoncms-smoke-$$"
 compose=(docker compose -f docker-compose.yml -f ci/docker-compose.smoke.yml)
 
 username=smoketest
@@ -48,7 +49,7 @@ retry() {
 }
 
 step "Start stack ($image)"
-"${compose[@]}" up -d --no-build
+"${compose[@]}" up -d --no-build --pull never
 hostport=$("${compose[@]}" port web 80)
 base="http://127.0.0.1:${hostport##*:}"
 echo "emoncms at $base"
@@ -156,8 +157,11 @@ code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 -G "$base/feed/creat
 created=$(curl -sS --max-time 20 -G "$base/feed/list.json" --data-urlencode "apikey=$rkey" | jq -r '[.[] | select(.name=="nope")] | length')
 [ "$created" = 0 ] || fail "read-only key created a feed (HTTP $code)"
 
-step "Bundled modules respond"
-for m in dashboard/list graph/ app/view device/view; do
+step "Bundled modules installed and pages respond"
+for m in dashboard graph app device sync postprocess backup; do
+    "${compose[@]}" exec -T web test -d "/var/www/emoncms/Modules/$m" || fail "module $m is not installed"
+done
+for m in dashboard/list graph/ device/view; do
     curl -fsS --max-time 20 -b "$jar" -o /dev/null "$base/$m" || fail "module page $m failed"
 done
 
