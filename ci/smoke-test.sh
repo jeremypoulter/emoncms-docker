@@ -122,10 +122,10 @@ inputid=$(jq -er '.[] | select(.nodeid=="smoke" and .name=="power") | .id' <<<"$
     || fail "input smoke/power not listed: $inputs"
 logfeed=$(api feed/create.json --data-urlencode name=smoke_power --data-urlencode tag=smoke \
     --data-urlencode engine=5 --data-urlencode 'options={"interval":10}' | jq -er '.feedid')
-curl -fsS --max-time 20 -G "$base/input/process/set.json" --data-urlencode "apikey=$write" \
-    --data-urlencode "inputid=$inputid" \
-    --data-urlencode "processlist=[{\"fn\":\"process__log_to_feed\",\"args\":[$logfeed]}]" \
-    | jq -e '.success == true' >/dev/null || fail "setting the input process list failed"
+# processlist is read from the POST body
+setres=$(curl -fsS --max-time 20 "$base/input/process/set.json?apikey=$write&inputid=$inputid" \
+    --data-urlencode "processlist=[{\"fn\":\"process__log_to_feed\",\"args\":[$logfeed]}]")
+[ "$(jq -r '.success' <<<"$setres")" = true ] || fail "setting the input process list failed: $setres"
 api input/post --data-urlencode node=smoke --data-urlencode 'fulljson={"power":456}' >/dev/null
 check_last_value() {
     [ "$(api feed/value.json --data-urlencode "id=$logfeed" | tr -d '"')" = 456 ]
