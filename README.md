@@ -296,6 +296,11 @@ Images are built and published by the
   Docker Hub. Otherwise, for example on a fork, it pushes the same tags to
   `ghcr.io/<owner>/emoncms`.
 
+Publishing runs first push the image under a staging tag (`ci-<commit sha>`) only. The
+`promote` job adds `latest` and the emoncms version tags after the smoke test and the
+vulnerability scan have passed, so a bad image never moves `latest`. Staging tags stay in
+the registry and can be deleted at any time.
+
 The PHP extensions are cross-compiled per architecture in a separate job, so the arm64
 build does not run a compiler under emulation.
 
