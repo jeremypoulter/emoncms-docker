@@ -110,7 +110,7 @@ feedid=$(api feed/create.json --data-urlencode name=smoke_direct --data-urlencod
 now=$(date +%s)
 t=$((now - now % 10))
 api feed/insert.json --data-urlencode "id=$feedid" --data-urlencode "time=$t" \
-    --data-urlencode value=21.5 | jq -e '.success == true' >/dev/null || fail "feed/insert failed"
+    --data-urlencode value=21.5 | jq -e '. == 21.5' >/dev/null || fail "feed/insert failed"  # returns the stored value
 
 step "Post input data over HTTP and process it into a feed"
 api input/post --data-urlencode node=smoke --data-urlencode 'fulljson={"power":123,"temp":19.5}' \
