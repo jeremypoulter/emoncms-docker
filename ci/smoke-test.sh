@@ -49,6 +49,8 @@ retry() {
 }
 
 step "Start stack ($image)"
+# pull only the dependencies; the candidate image must come from the local daemon
+"${compose[@]}" pull db redis mqtt
 "${compose[@]}" up -d --no-build --pull never
 hostport=$("${compose[@]}" port web 80)
 base="http://127.0.0.1:${hostport##*:}"
