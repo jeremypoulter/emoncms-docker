@@ -3,7 +3,7 @@
   "extends": [
     "config:recommended"
   ],
-  "automerge": false,
+  "automerge": true,
   "labels": [
     "area:deps"
   ],
@@ -23,27 +23,20 @@
   ],
   "packageRules": [
     {
-      "description": "Automerge everything except major versions once the required CI result is green",
-      "matchUpdateTypes": ["minor", "patch", "pin", "pinDigest", "digest", "lockFileMaintenance"],
-      "automerge": true
-    },
-    {
       "description": "Major versions need a manual merge, except GitHub Actions majors",
-      "matchUpdateTypes": ["major"],
-      "automerge": false
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "automerge": false,
+      "matchManagers": [
+        "!github-actions"
+      ]
     },
     {
-      "description": "GitHub Actions majors automerge too (action releases keep their inputs stable and are exercised by CI)",
-      "matchManagers": ["github-actions"],
-      "matchUpdateTypes": ["major"],
-      "automerge": true
-    },
-    {
-      "description": "Component commit bumps are grouped into one PR and automerge once CI result is green. CI result includes the smoke test (fresh install) and the upgrade test (previous release image to candidate on the same volumes).",
+      "description": "Group the component commit bumps into one PR (avoids serial rebases under the strict required-check rule)",
       "matchDatasources": [
         "git-refs"
       ],
-      "automerge": true,
       "groupName": "emoncms components"
     },
     {
@@ -52,19 +45,6 @@
         "EmonScripts"
       ],
       "enabled": false
-    },
-    {
-      "description": "PHP base image digest bumps (same tag, new digest). Automerge is on; the CI result check gates the merge.",
-      "matchDatasources": [
-        "docker"
-      ],
-      "matchPackageNames": [
-        "php"
-      ],
-      "matchUpdateTypes": [
-        "digest"
-      ],
-      "automerge": true
     },
     {
       "description": "Hold PHP minor and major bumps. ci/build-php-extensions.sh pins the PHP API number, and phpredis, mosquitto-php and emoncms support need a deliberate review before a new PHP line. Patch and digest updates still flow.",
