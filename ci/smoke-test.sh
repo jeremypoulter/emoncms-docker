@@ -73,10 +73,18 @@ step "Background services running"
 service_up() {
     "${compose[@]}" exec -T web /command/s6-svstat "/run/service/$1" 2>&1 | tee /dev/stderr | grep -q '^up'
 }
-# feedwriter is not checked: it exits straight away because docker.settings.ini does not
-# enable [feed] redisbuffer, so feed writes go directly to disk (s6 keeps restarting it).
-for svc in apache2 emoncms_mqtt service-runner; do
+for svc in apache2 emoncms_mqtt service-runner feedwriter; do
     retry 60 "s6 service $svc up" service_up "$svc"
+done
+# "up" alone can be a restart loop (s6 reports up for a second after each respawn), so
+# require every service to stay up with no restart over a few seconds.
+stable_since() { "${compose[@]}" exec -T web /command/s6-svstat "/run/service/$1" | sed -n 's/^up (pid \([0-9]*\)).*/\1/p'; }
+declare -A pids
+for svc in apache2 emoncms_mqtt service-runner feedwriter; do pids[$svc]=$(stable_since "$svc"); done
+sleep 8
+for svc in "${!pids[@]}"; do
+    [ "$(stable_since "$svc")" = "${pids[$svc]}" ] && [ -n "${pids[$svc]}" ] \
+        || fail "s6 service $svc is restarting (pid changed or not up)"
 done
 
 step "Redis reachable from web container"
