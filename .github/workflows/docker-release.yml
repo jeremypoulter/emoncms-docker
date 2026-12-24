@@ -85,6 +85,17 @@ jobs:
           # the promote job once the smoke test and the vulnerability scan have passed.
           echo "stage_tag=${REPO}:ci-${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
 
+  lint-renovate:
+    # Syntax check of the Renovate configuration, with the validator version the Renovate workflow uses.
+    name: Lint Renovate config
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Validate Renovate configuration
+        run: ci/validate-renovate.sh
+
   extensions:
     needs: metadata
     runs-on: ubuntu-latest
@@ -350,13 +361,14 @@ jobs:
     # count as failures, except the scan job that belongs to the other event type.
     name: CI result
     if: always()
-    needs: [metadata, extensions, candidate, build-and-push, smoke, upgrade, scan, scan-pr, promote]
+    needs: [metadata, lint-renovate, extensions, candidate, build-and-push, smoke, upgrade, scan, scan-pr, promote]
     runs-on: ubuntu-latest
     steps:
       - name: Check results
         env:
           EVENT: ${{ github.event_name }}
           METADATA: ${{ needs.metadata.result }}
+          LINT_RENOVATE: ${{ needs.lint-renovate.result }}
           EXTENSIONS: ${{ needs.extensions.result }}
           CANDIDATE: ${{ needs.candidate.result }}
           BUILD: ${{ needs.build-and-push.result }}
@@ -375,6 +387,7 @@ jobs:
             fi
           }
           check metadata "$METADATA"
+          check lint-renovate "$LINT_RENOVATE"
           check extensions "$EXTENSIONS"
           check candidate "$CANDIDATE"
           check build-and-push "$BUILD"
