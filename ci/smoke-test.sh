@@ -151,6 +151,16 @@ mqtt_input() {
 }
 retry 60 "MQTT message to create input smokemqtt/voltage" mqtt_input
 
+step "Wait for feedwriter to flush the Redis buffer to disk"
+# with redisbuffer on, feed/data.json merges buffered points, so a read alone would pass
+# before feedwriter has written anything. Wait until the buffer for the feed is empty.
+buffer_flushed() {
+    local key
+    key=$("${compose[@]}" exec -T redis redis-cli --scan --pattern "*feed:${feedid}:buffer" | tr -d '\r' | head -n1)
+    [ -z "$key" ] || [ "$("${compose[@]}" exec -T redis redis-cli zcard "$key" | tr -d '\r')" = 0 ]
+}
+retry 180 "feedwriter to flush feed $feedid from the Redis buffer" buffer_flushed
+
 step "Read data back from disk"
 read_back() {
     curl -fsS --max-time 20 -G "$base/feed/data.json" --data-urlencode "apikey=$rkey" \
