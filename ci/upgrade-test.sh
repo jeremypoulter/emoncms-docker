@@ -109,7 +109,7 @@ auth2=$(curl -fsS --max-time 20 "$base/user/auth.json" \
     --data-urlencode "username=$username" --data-urlencode "password=$password")
 [ "$(jq -r '.success' <<<"$auth2")" = true ] || fail "existing user can no longer log in: $auth2"
 [ "$(jq -r '.apikey_write' <<<"$auth2")" = "$write" ] || fail "write apikey changed across the upgrade"
-api feed/list.json | jq -e --argjson id "$feedid" '.[] | select(.id == $id and .name == "upgrade_feed")' >/dev/null \
+api feed/list.json | jq -e --arg id "$feedid" '.[] | select((.id | tostring) == $id and .name == "upgrade_feed")' >/dev/null \
     || fail "feed $feedid missing after the upgrade"
 read_back() {
     curl -fsS --max-time 20 -G "$base/feed/data.json" --data-urlencode "apikey=$rkey" \
