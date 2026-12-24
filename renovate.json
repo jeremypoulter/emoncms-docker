@@ -23,11 +23,11 @@
   ],
   "packageRules": [
     {
-      "description": "Component commit bumps are grouped into one PR and automerge once CI result (smoke and upgrade tests) is green; grouping avoids serial rebases under the strict required-check rule",
+      "description": "Component commit bumps are grouped into one PR (avoids serial rebases under the strict required-check rule). No automerge: CI has a fresh-install smoke test but no upgrade test, so a maintainer merges after review.",
       "matchDatasources": [
         "git-refs"
       ],
-      "automerge": true,
+      "automerge": false,
       "groupName": "emoncms components"
     },
     {
