@@ -279,11 +279,39 @@ jobs:
       - name: Run smoke test
         run: ci/smoke-test.sh emoncms-candidate:ci
 
+  upgrade:
+    # Start the previously published image, create a user, feed data and an input, then
+    # swap in the candidate image on the same volumes (ci/upgrade-test.sh). The smoke test
+    # only covers fresh installs; this is what gates automerge of component bumps.
+    name: Upgrade test candidate image
+    needs: candidate
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Download candidate image
+        uses: actions/download-artifact@v8
+        with:
+          name: candidate-image
+          path: ${{ runner.temp }}/candidate
+
+      - name: Load candidate image
+        run: docker load --input "$RUNNER_TEMP/candidate/image.tar"
+
+      - name: Run upgrade test
+        env:
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          owner=$(tr '[:upper:]' '[:lower:]' <<<"$OWNER")
+          ci/upgrade-test.sh emoncms-candidate:ci "ghcr.io/${owner}/emoncms:latest" openenergymonitor/emoncms:latest
+
   promote:
     # Add the public tags (latest, <emoncms version>) to the staged image, but only after
     # the smoke test and the vulnerability scan passed, so a bad image never moves `latest`.
     if: github.event_name != 'pull_request'
-    needs: [metadata, build-and-push, smoke, scan]
+    needs: [metadata, build-and-push, smoke, upgrade, scan]
     runs-on: ubuntu-latest
     steps:
       - name: Set up Docker Buildx
@@ -322,7 +350,7 @@ jobs:
     # count as failures, except the scan job that belongs to the other event type.
     name: CI result
     if: always()
-    needs: [metadata, extensions, candidate, build-and-push, smoke, scan, scan-pr, promote]
+    needs: [metadata, extensions, candidate, build-and-push, smoke, upgrade, scan, scan-pr, promote]
     runs-on: ubuntu-latest
     steps:
       - name: Check results
@@ -333,6 +361,7 @@ jobs:
           CANDIDATE: ${{ needs.candidate.result }}
           BUILD: ${{ needs.build-and-push.result }}
           SMOKE: ${{ needs.smoke.result }}
+          UPGRADE: ${{ needs.upgrade.result }}
           SCAN: ${{ needs.scan.result }}
           SCAN_PR: ${{ needs.scan-pr.result }}
           PROMOTE: ${{ needs.promote.result }}
@@ -350,6 +379,7 @@ jobs:
           check candidate "$CANDIDATE"
           check build-and-push "$BUILD"
           check smoke "$SMOKE"
+          check upgrade "$UPGRADE"
           if [ "$EVENT" = pull_request ]; then
             check scan-pr "$SCAN_PR"
           else
