@@ -23,6 +23,22 @@
   ],
   "packageRules": [
     {
+      "description": "Automerge everything except major versions once the required CI result is green",
+      "matchUpdateTypes": ["minor", "patch", "pin", "pinDigest", "digest", "lockFileMaintenance"],
+      "automerge": true
+    },
+    {
+      "description": "Major versions need a manual merge, except GitHub Actions majors",
+      "matchUpdateTypes": ["major"],
+      "automerge": false
+    },
+    {
+      "description": "GitHub Actions majors automerge too (action releases keep their inputs stable and are exercised by CI)",
+      "matchManagers": ["github-actions"],
+      "matchUpdateTypes": ["major"],
+      "automerge": true
+    },
+    {
       "description": "Component commit bumps are grouped into one PR and automerge once CI result is green. CI result includes the smoke test (fresh install) and the upgrade test (previous release image to candidate on the same volumes).",
       "matchDatasources": [
         "git-refs"
