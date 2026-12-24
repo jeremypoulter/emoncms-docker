@@ -3,7 +3,7 @@
 # Renovate bumps `commit` along `tracked-ref` (git-refs datasource); there is no
 # semver automerge, and a bump must pass CI before it is merged.
 # app stays in the web image until EmonOS N60; EmonScripts stays at 1.9.8 until N70.
-emoncms        /var/www/emoncms                       https://github.com/emoncms/emoncms                  stable  6b9f65495a16066a7c741bce278ec239686ec583
+emoncms        /var/www/emoncms                       https://github.com/emoncms/emoncms                  stable  ae06a4e93483739b52ddff51f3fbd1db6a9f659c
 dashboard      /var/www/emoncms/Modules/dashboard     https://github.com/emoncms/dashboard                stable  5c8b09cbd8c53e44a99a3bbdaf24f52992675bdd
 graph          /var/www/emoncms/Modules/graph         https://github.com/emoncms/graph                    stable  70a249c4380d25f2965a644433dd4bda0f0ad1fd
 app            /var/www/emoncms/Modules/app           https://github.com/emoncms/app                      stable  5a91cba18ac08c8dbe8e33811f12ea915b04399b
