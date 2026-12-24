@@ -78,7 +78,7 @@ for svc in apache2 emoncms_mqtt service-runner feedwriter; do
 done
 # "up" alone can be a restart loop (s6 reports up for a second after each respawn), so
 # require every service to stay up with no restart over a few seconds.
-stable_since() { "${compose[@]}" exec -T web /command/s6-svstat "/run/service/$1" | sed -n 's/^up (pid \([0-9]*\)).*/\1/p'; }
+stable_since() { "${compose[@]}" exec -T web /command/s6-svstat "/run/service/$1" | sed -n 's/^up (pid \([0-9]*\).*/\1/p'; }
 declare -A pids
 for svc in apache2 emoncms_mqtt service-runner feedwriter; do pids[$svc]=$(stable_since "$svc"); done
 sleep 8
