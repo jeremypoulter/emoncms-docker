@@ -23,14 +23,15 @@
   ],
   "packageRules": [
     {
-      "description": "Major versions need a manual merge, except GitHub Actions majors",
-      "matchUpdateTypes": [
-        "major"
-      ],
-      "automerge": false,
-      "matchManagers": [
-        "!github-actions"
-      ]
+      "description": "Major versions need a manual merge",
+      "matchUpdateTypes": ["major"],
+      "automerge": false
+    },
+    {
+      "description": "GitHub Actions majors automerge too",
+      "matchManagers": ["github-actions"],
+      "matchUpdateTypes": ["major"],
+      "automerge": true
     },
     {
       "description": "Group the component commit bumps into one PR (avoids serial rebases under the strict required-check rule)",
