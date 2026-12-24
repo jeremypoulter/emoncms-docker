@@ -1,0 +1,19 @@
+# Overlay for ci/smoke-test.sh: run the stack against an already built image, with
+# the web port published on a random localhost port and no persistent host state.
+# Used as: docker compose -f docker-compose.yml -f ci/docker-compose.smoke.yml ...
+services:
+  web:
+    image: ${SMOKE_IMAGE:?set SMOKE_IMAGE to the image to test}
+    ports:
+      - "127.0.0.1::80"
+    env_file:
+      - default.docker-env
+  db:
+    env_file:
+      - default.docker-env
+  redis:
+    env_file:
+      - default.docker-env
+  mqtt:
+    env_file:
+      - default.docker-env

@@ -22,6 +22,7 @@ jobs:
       dockerhub_available: ${{ steps.registry.outputs.available }}
       php_image: ${{ steps.php.outputs.image }}
       tags: ${{ steps.tags.outputs.tags }}
+      stage_tag: ${{ steps.tags.outputs.stage_tag }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -69,14 +70,20 @@ jobs:
         id: tags
         run: |
           VERSION="${{ steps.emoncms_version.outputs.version }}"
+          if [ "${{ steps.registry.outputs.available }}" = "true" ]; then
+            REPO="openenergymonitor/emoncms"
+          else
+            REPO="ghcr.io/${{ github.repository_owner }}/emoncms"
+          fi
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             TAGS="ghcr.io/${{ github.repository_owner }}/emoncms:pr-${{ github.event.number }}"
-          elif [ "${{ steps.registry.outputs.available }}" = "true" ]; then
-            TAGS="openenergymonitor/emoncms:latest,openenergymonitor/emoncms:${VERSION}"
           else
-            TAGS="ghcr.io/${{ github.repository_owner }}/emoncms:latest,ghcr.io/${{ github.repository_owner }}/emoncms:${VERSION}"
+            TAGS="${REPO}:latest,${REPO}:${VERSION}"
           fi
           echo "tags=$TAGS" >> "$GITHUB_OUTPUT"
+          # Publishing runs push only this staging tag. The public tags above are added by
+          # the promote job once the smoke test and the vulnerability scan have passed.
+          echo "stage_tag=${REPO}:ci-${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
 
   extensions:
     needs: metadata
@@ -162,10 +169,10 @@ jobs:
           build-args: |
             BUILD_FROM=${{ needs.metadata.outputs.php_image }}
           push: ${{ github.event_name != 'pull_request' }}
-          tags: ${{ needs.metadata.outputs.tags }}
+          tags: ${{ github.event_name == 'pull_request' && needs.metadata.outputs.tags || needs.metadata.outputs.stage_tag }}
 
   scan:
-    # Scan the published image for known vulnerabilities (fixable HIGH/CRITICAL fail the job).
+    # Scan the staged image (not yet tagged latest) for known vulnerabilities (fixable HIGH/CRITICAL fail the job).
     if: github.event_name != 'pull_request'
     needs: [metadata, build-and-push]
     runs-on: ubuntu-latest
@@ -173,8 +180,8 @@ jobs:
       - name: Pick image to scan
         id: image
         env:
-          TAGS: ${{ needs.metadata.outputs.tags }}
-        run: echo "ref=${TAGS%%,*}" >> "$GITHUB_OUTPUT"
+          STAGE_TAG: ${{ needs.metadata.outputs.stage_tag }}
+        run: echo "ref=${STAGE_TAG}" >> "$GITHUB_OUTPUT"
 
       - name: Scan image with Trivy
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
@@ -185,11 +192,9 @@ jobs:
           vuln-type: os,library
           exit-code: "1"
 
-  scan-pr:
-    # Build the candidate image (amd64, not pushed) and scan it before the PR can merge.
-    # This is the check that gates automerge of PHP base image digest bumps.
-    name: Scan candidate image
-    if: github.event_name == 'pull_request'
+  candidate:
+    # Build the amd64 candidate image once (not pushed) and hand it to the scan-pr and
+    # smoke jobs as an artifact, so they test the same bits and nothing is built twice.
     needs: [metadata, extensions]
     runs-on: ubuntu-latest
     steps:
@@ -212,18 +217,103 @@ jobs:
           platforms: linux/amd64
           build-args: |
             BUILD_FROM=${{ needs.metadata.outputs.php_image }}
-          load: true
           push: false
-          tags: emoncms-candidate:pr
+          tags: emoncms-candidate:ci
+          outputs: type=docker,dest=${{ runner.temp }}/image.tar
+
+      - name: Upload candidate image
+        uses: actions/upload-artifact@v7
+        with:
+          name: candidate-image
+          path: ${{ runner.temp }}/image.tar
+          if-no-files-found: error
+          retention-days: 1
+
+  scan-pr:
+    # Scan the candidate image built by the candidate job before the PR can merge.
+    # This is the check that gates automerge of PHP base image digest bumps.
+    name: Scan candidate image
+    if: github.event_name == 'pull_request'
+    needs: candidate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download candidate image
+        uses: actions/download-artifact@v8
+        with:
+          name: candidate-image
+          path: ${{ runner.temp }}/candidate
+
+      - name: Load candidate image
+        run: docker load --input "$RUNNER_TEMP/candidate/image.tar"
 
       - name: Scan candidate image with Trivy
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: emoncms-candidate:pr
+          image-ref: emoncms-candidate:ci
           severity: CRITICAL,HIGH
           ignore-unfixed: true
           vuln-type: os,library
           exit-code: "1"
+
+  smoke:
+    # Start the candidate image built by the candidate job with MariaDB, Redis and Mosquitto and
+    # check that EmonCMS boots and its basic functions work (ci/smoke-test.sh). Runs for
+    # pull requests and for pushes, so PHP base image digest bumps are covered as well.
+    name: Smoke test candidate image
+    needs: candidate
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Download candidate image
+        uses: actions/download-artifact@v8
+        with:
+          name: candidate-image
+          path: ${{ runner.temp }}/candidate
+
+      - name: Load candidate image
+        run: docker load --input "$RUNNER_TEMP/candidate/image.tar"
+
+      - name: Run smoke test
+        run: ci/smoke-test.sh emoncms-candidate:ci
+
+  promote:
+    # Add the public tags (latest, <emoncms version>) to the staged image, but only after
+    # the smoke test and the vulnerability scan passed, so a bad image never moves `latest`.
+    if: github.event_name != 'pull_request'
+    needs: [metadata, build-and-push, smoke, scan]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to Docker Hub
+        if: needs.metadata.outputs.dockerhub_available == 'true'
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+
+      - name: Log in to GitHub Container Registry
+        if: needs.metadata.outputs.dockerhub_available != 'true'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Add public tags to the staged image
+        env:
+          STAGE_TAG: ${{ needs.metadata.outputs.stage_tag }}
+          TAGS: ${{ needs.metadata.outputs.tags }}
+        run: |
+          set -euo pipefail
+          args=()
+          IFS=',' read -ra tags <<<"$TAGS"
+          for tag in "${tags[@]}"; do args+=(--tag "$tag"); done
+          docker buildx imagetools create "${args[@]}" "$STAGE_TAG"
 
   ci-result:
     # The single check branch protection requires (ci/admin/main-ruleset.json), so
@@ -232,7 +322,7 @@ jobs:
     # count as failures, except the scan job that belongs to the other event type.
     name: CI result
     if: always()
-    needs: [metadata, extensions, build-and-push, scan, scan-pr]
+    needs: [metadata, extensions, candidate, build-and-push, smoke, scan, scan-pr, promote]
     runs-on: ubuntu-latest
     steps:
       - name: Check results
@@ -240,9 +330,12 @@ jobs:
           EVENT: ${{ github.event_name }}
           METADATA: ${{ needs.metadata.result }}
           EXTENSIONS: ${{ needs.extensions.result }}
+          CANDIDATE: ${{ needs.candidate.result }}
           BUILD: ${{ needs.build-and-push.result }}
+          SMOKE: ${{ needs.smoke.result }}
           SCAN: ${{ needs.scan.result }}
           SCAN_PR: ${{ needs.scan-pr.result }}
+          PROMOTE: ${{ needs.promote.result }}
         run: |
           set -euo pipefail
           fail=0
@@ -254,10 +347,13 @@ jobs:
           }
           check metadata "$METADATA"
           check extensions "$EXTENSIONS"
+          check candidate "$CANDIDATE"
           check build-and-push "$BUILD"
+          check smoke "$SMOKE"
           if [ "$EVENT" = pull_request ]; then
             check scan-pr "$SCAN_PR"
           else
             check scan "$SCAN"
+            check promote "$PROMOTE"
           fi
           exit "$fail"

@@ -296,5 +296,19 @@ Images are built and published by the
   Docker Hub. Otherwise, for example on a fork, it pushes the same tags to
   `ghcr.io/<owner>/emoncms`.
 
+Publishing runs first push the image under a staging tag (`ci-<commit sha>`) only. The
+`promote` job adds `latest` and the emoncms version tags after the smoke test and the
+vulnerability scan have passed, so a bad image never moves `latest`. Staging tags stay in
+the registry and can be deleted at any time.
+
 The PHP extensions are cross-compiled per architecture in a separate job, so the arm64
 build does not run a compiler under emulation.
+
+### Smoke test
+
+The `Smoke test candidate image` job (and [`ci/smoke-test.sh`](ci/smoke-test.sh), which you
+can run locally with `ci/smoke-test.sh <image>`) starts the image with MariaDB, Redis and
+Mosquitto and checks that EmonCMS boots and basic functions work: the login page loads, the
+database schema is created, the apache2, MQTT and service-runner workers are up, register/login/API keys work,
+input data posted over HTTP and MQTT creates inputs, an input process logs to a feed, and
+feed data can be read back. It is part of the required `CI result` check.
