@@ -23,11 +23,12 @@
   ],
   "packageRules": [
     {
-      "description": "Never automerge component bumps; the smoke and upgrade tests gate them",
+      "description": "Component commit bumps are grouped into one PR and automerge once CI result is green. CI result includes the smoke test (fresh install) and the upgrade test (previous release image to candidate on the same volumes).",
       "matchDatasources": [
         "git-refs"
       ],
-      "automerge": false
+      "automerge": true,
+      "groupName": "emoncms components"
     },
     {
       "description": "EmonScripts stays at 1.9.8 until EmonOS N70",
@@ -63,5 +64,6 @@
       ],
       "enabled": false
     }
-  ]
+  ],
+  "rebaseWhen": "behind-base-branch"
 }
